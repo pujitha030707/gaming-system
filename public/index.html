@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⬡ GameSystem</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#050810; --surface:#0d1117; --card:#111827; --border:#1e2d40;
+  --cyan:#00f5ff; --purple:#a855f7; --pink:#ff2d78; --green:#00ff88;
+  --yellow:#facc15; --text:#e2e8f0; --muted:#64748b;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow-x:hidden;}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:16px;}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,245,255,0.025) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(0,245,255,0.025) 1px,transparent 1px);
+  background-size:50px 50px;animation:gridMove 25s linear infinite;pointer-events:none;z-index:0;}
+@keyframes gridMove{0%{background-position:0 0}100%{background-position:50px 50px}}
+
+/* ── AUTH OVERLAY ─────────────────────────────────────────── */
+#auth-overlay{
+  position:fixed;inset:0;z-index:1000;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+}
+#auth-overlay.hidden{display:none;}
+.auth-box{
+  background:var(--card);border:1px solid var(--border);padding:48px 40px;
+  max-width:420px;width:90%;position:relative;
+}
+.auth-box::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink));
+}
+.auth-logo{
+  font-family:'Orbitron',monospace;font-size:1.6rem;font-weight:900;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  text-align:center;margin-bottom:8px;
+}
+.auth-sub{text-align:center;color:var(--muted);font-size:0.9rem;margin-bottom:32px;}
+.auth-tabs{display:flex;margin-bottom:28px;border-bottom:1px solid var(--border);}
+.auth-tab{
+  flex:1;padding:10px;text-align:center;cursor:pointer;
+  font-family:'Orbitron',monospace;font-size:0.8rem;font-weight:700;
+  letter-spacing:1px;color:var(--muted);transition:all 0.2s;
+  border-bottom:2px solid transparent;
+}
+.auth-tab.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+.auth-form{display:none;}
+.auth-form.active{display:block;}
+.field{margin-bottom:18px;}
+.field label{display:block;margin-bottom:6px;font-size:0.8rem;font-weight:600;
+  color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.field input{
+  width:100%;background:var(--bg);border:1px solid var(--border);
+  color:var(--text);padding:11px 14px;font-family:'Rajdhani',sans-serif;font-size:1rem;outline:none;
+  transition:border-color 0.2s;
+}
+.field input:focus{border-color:var(--cyan);box-shadow:0 0 8px rgba(0,245,255,0.15);}
+.auth-btn{
+  width:100%;background:linear-gradient(90deg,var(--cyan),var(--purple));
+  color:#000;border:none;padding:13px;font-family:'Orbitron',monospace;
+  font-size:0.85rem;font-weight:700;cursor:pointer;letter-spacing:2px;
+  text-transform:uppercase;transition:opacity 0.2s;margin-top:4px;
+}
+.auth-btn:hover{opacity:0.88;}
+.auth-err{
+  color:var(--pink);font-size:0.85rem;margin-top:12px;
+  background:rgba(255,45,120,0.08);border:1px solid rgba(255,45,120,0.2);
+  padding:8px 12px;display:none;
+}
+
+/* ── APP SHELL ────────────────────────────────────────────── */
+#app{display:none;}
+#app.visible{display:block;}
+
+/* ── HEADER ──────────────────────────────────────────────── */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(5,8,16,0.92);backdrop-filter:blur(12px);
+  padding:14px 32px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.logo{
+  font-family:'Orbitron',monospace;font-size:1.4rem;font-weight:900;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:3px;
+  white-space:nowrap;
+}
+.header-right{display:flex;align-items:center;gap:12px;}
+.user-badge{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(0,245,255,0.05);border:1px solid var(--border);
+  padding:6px 14px;font-size:0.85rem;color:var(--cyan);
+}
+.user-badge span{color:var(--text);}
+.logout-btn{
+  background:transparent;border:1px solid rgba(255,45,120,0.4);
+  color:var(--pink);padding:6px 14px;font-family:'Rajdhani',sans-serif;
+  font-size:0.85rem;font-weight:600;cursor:pointer;
+  transition:all 0.2s;letter-spacing:1px;
+}
+.logout-btn:hover{background:rgba(255,45,120,0.1);}
+
+/* ── NAV ─────────────────────────────────────────────────── */
+nav{
+  position:sticky;top:57px;z-index:99;
+  background:rgba(5,8,16,0.95);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--border);
+  padding:0 32px;display:flex;gap:0;overflow-x:auto;
+}
+nav::-webkit-scrollbar{height:3px;}
+nav::-webkit-scrollbar-track{background:transparent;}
+nav::-webkit-scrollbar-thumb{background:var(--border);}
+nav button{
+  background:transparent;border:none;border-bottom:2px solid transparent;
+  color:var(--muted);padding:12px 16px;font-family:'Rajdhani',sans-serif;
+  font-size:0.85rem;font-weight:600;cursor:pointer;transition:all 0.2s;
+  text-transform:uppercase;letter-spacing:1px;white-space:nowrap;
+}
+nav button:hover{color:var(--text);}
+nav button.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+
+/* ── CONTENT ─────────────────────────────────────────────── */
+.page{display:none;padding:32px;}
+.page.active{display:block;}
+.page-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:28px;flex-wrap:wrap;gap:12px;
+}
+.page-title{
+  font-family:'Orbitron',monospace;font-size:1.3rem;color:var(--cyan);
+}
+.page-title span{color:var(--muted);font-size:0.85rem;margin-left:12px;font-family:'Rajdhani',sans-serif;}
+
+/* ── DASHBOARD ───────────────────────────────────────────── */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-bottom:32px;}
+.stat-card{
+  background:var(--card);border:1px solid var(--border);padding:20px;
+  position:relative;overflow:hidden;transition:border-color 0.3s;
+}
+.stat-card::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+}
+.stat-card.c1::after{background:var(--cyan);}
+.stat-card.c2::after{background:var(--purple);}
+.stat-card.c3::after{background:var(--pink);}
+.stat-card.c4::after{background:var(--green);}
+.stat-card.c5::after{background:var(--yellow);}
+.stat-card.c6::after{background:#f97316;}
+.stat-card.c7::after{background:#06b6d4;}
+.stat-card.c8::after{background:#ec4899;}
+.stat-card:hover{border-color:rgba(0,245,255,0.3);}
+.stat-num{font-family:'Orbitron',monospace;font-size:2.2rem;font-weight:700;color:var(--cyan);}
+.stat-card.c2 .stat-num{color:var(--purple);}
+.stat-card.c3 .stat-num{color:var(--pink);}
+.stat-card.c4 .stat-num{color:var(--green);}
+.stat-card.c5 .stat-num{color:var(--yellow);}
+.stat-card.c6 .stat-num{color:#f97316;}
+.stat-card.c7 .stat-num{color:#06b6d4;}
+.stat-card.c8 .stat-num{color:#ec4899;}
+.stat-label{color:var(--muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:1px;margin-top:4px;}
+
+/* ── TABLE ───────────────────────────────────────────────── */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);}
+.tbl{width:100%;border-collapse:collapse;}
+.tbl th{
+  background:rgba(0,245,255,0.04);border-bottom:1px solid var(--border);
+  padding:11px 14px;text-align:left;font-family:'Orbitron',monospace;
+  font-size:0.7rem;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;
+  white-space:nowrap;
+}
+.tbl td{
+  border-bottom:1px solid rgba(30,45,64,0.6);padding:11px 14px;
+  font-size:0.9rem;color:var(--text);vertical-align:middle;
+}
+.tbl tr:hover td{background:rgba(0,245,255,0.02);}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl .cyan{color:var(--cyan);}
+.tbl .green{color:var(--green);}
+.tbl .pink{color:var(--pink);}
+.tbl .yellow{color:var(--yellow);}
+.tbl .purple{color:var(--purple);}
+
+/* ── BADGES ──────────────────────────────────────────────── */
+.badge{
+  display:inline-block;padding:2px 10px;font-size:0.72rem;font-weight:600;
+  border-radius:2px;letter-spacing:1px;text-transform:uppercase;
+}
+.badge-action{background:rgba(255,45,120,0.15);color:var(--pink);border:1px solid rgba(255,45,120,0.3);}
+.badge-rpg{background:rgba(168,85,247,0.15);color:var(--purple);border:1px solid rgba(168,85,247,0.3);}
+.badge-sports{background:rgba(0,255,136,0.15);color:var(--green);border:1px solid rgba(0,255,136,0.3);}
+.badge-puzzle{background:rgba(0,245,255,0.15);color:var(--cyan);border:1px solid rgba(0,245,255,0.3);}
+.badge-strategy{background:rgba(250,204,21,0.15);color:var(--yellow);border:1px solid rgba(250,204,21,0.3);}
+.badge-premium{background:rgba(250,204,21,0.15);color:var(--yellow);border:1px solid rgba(250,204,21,0.3);}
+.badge-free{background:rgba(100,116,139,0.15);color:var(--muted);border:1px solid rgba(100,116,139,0.3);}
+.badge-completed{background:rgba(0,255,136,0.15);color:var(--green);border:1px solid rgba(0,255,136,0.3);}
+.badge-pending{background:rgba(250,204,21,0.15);color:var(--yellow);border:1px solid rgba(250,204,21,0.3);}
+.badge-upcoming{background:rgba(0,245,255,0.15);color:var(--cyan);border:1px solid rgba(0,245,255,0.3);}
+.badge-live{background:rgba(255,45,120,0.15);color:var(--pink);border:1px solid rgba(255,45,120,0.3);}
+
+/* ── ACTION BUTTONS ──────────────────────────────────────── */
+.btn-del{
+  background:transparent;border:1px solid rgba(255,45,120,0.3);
+  color:var(--pink);padding:4px 10px;font-size:0.75rem;cursor:pointer;
+  transition:all 0.2s;font-family:'Rajdhani',sans-serif;font-weight:600;
+}
+.btn-del:hover{background:rgba(255,45,120,0.15);}
+.btn-edit{
+  background:transparent;border:1px solid rgba(0,245,255,0.3);
+  color:var(--cyan);padding:4px 10px;font-size:0.75rem;cursor:pointer;
+  transition:all 0.2s;font-family:'Rajdhani',sans-serif;font-weight:600;margin-right:4px;
+}
+.btn-edit:hover{background:rgba(0,245,255,0.1);}
+
+/* ── CARDS GRID ──────────────────────────────────────────── */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+.game-card{
+  background:var(--card);border:1px solid var(--border);padding:22px;
+  transition:all 0.3s;position:relative;overflow:hidden;cursor:pointer;
+}
+.game-card::before{
+  content:'';position:absolute;top:0;left:0;width:100%;height:3px;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+  transform:scaleX(0);transform-origin:left;transition:transform 0.3s;
+}
+.game-card:hover{border-color:var(--cyan);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.5);}
+.game-card:hover::before{transform:scaleX(1);}
+.game-card-title{font-family:'Orbitron',monospace;font-size:0.95rem;margin-bottom:8px;color:#fff;}
+.game-card-info{color:var(--muted);font-size:0.88rem;line-height:1.7;margin-top:8px;}
+.game-card-price{font-family:'Orbitron',monospace;font-size:1.2rem;color:var(--green);margin-top:10px;}
+.game-card-actions{display:flex;gap:6px;margin-top:12px;}
+
+/* ── MODAL / PANEL ───────────────────────────────────────── */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);
+  z-index:500;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity 0.2s;
+}
+.modal-bg.open{opacity:1;pointer-events:all;}
+.modal{
+  background:var(--card);border:1px solid var(--border);
+  padding:32px;max-width:520px;width:90%;max-height:90vh;
+  overflow-y:auto;position:relative;
+}
+.modal::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--cyan),var(--purple));
+}
+.modal-title{
+  font-family:'Orbitron',monospace;font-size:1.1rem;color:var(--cyan);
+  margin-bottom:24px;
+}
+.modal-close{
+  position:absolute;top:16px;right:16px;background:transparent;border:none;
+  color:var(--muted);font-size:1.2rem;cursor:pointer;line-height:1;
+  transition:color 0.2s;
+}
+.modal-close:hover{color:var(--pink);}
+.form-row{margin-bottom:16px;}
+.form-row label{
+  display:block;margin-bottom:6px;font-size:0.78rem;font-weight:600;
+  color:var(--muted);text-transform:uppercase;letter-spacing:1px;
+}
+.form-row input,.form-row select,.form-row textarea{
+  width:100%;background:var(--bg);border:1px solid var(--border);
+  color:var(--text);padding:10px 14px;font-family:'Rajdhani',sans-serif;font-size:1rem;outline:none;
+  transition:border-color 0.2s;
+}
+.form-row input:focus,.form-row select:focus,.form-row textarea:focus{
+  border-color:var(--cyan);box-shadow:0 0 8px rgba(0,245,255,0.12);
+}
+.form-row textarea{height:90px;resize:vertical;}
+.form-row select option{background:var(--card);}
+.modal-footer{display:flex;gap:10px;margin-top:20px;}
+.btn-primary{
+  background:linear-gradient(90deg,var(--cyan),var(--purple));color:#000;
+  border:none;padding:11px 28px;font-family:'Orbitron',monospace;font-size:0.8rem;
+  font-weight:700;cursor:pointer;letter-spacing:2px;text-transform:uppercase;
+  transition:opacity 0.2s;
+}
+.btn-primary:hover{opacity:0.88;}
+.btn-secondary{
+  background:transparent;border:1px solid var(--border);color:var(--muted);
+  padding:11px 20px;font-family:'Rajdhani',sans-serif;font-size:0.9rem;
+  font-weight:600;cursor:pointer;transition:all 0.2s;
+}
+.btn-secondary:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* ── ADD BTN ─────────────────────────────────────────────── */
+.btn-add{
+  background:linear-gradient(90deg,var(--cyan),var(--purple));color:#000;
+  border:none;padding:9px 22px;font-family:'Orbitron',monospace;font-size:0.75rem;
+  font-weight:700;cursor:pointer;letter-spacing:2px;text-transform:uppercase;
+  transition:opacity 0.2s;display:flex;align-items:center;gap:8px;
+}
+.btn-add:hover{opacity:0.88;}
+
+/* ── SEARCH ──────────────────────────────────────────────── */
+.search-bar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px;
+}
+.search-input{
+  background:var(--card);border:1px solid var(--border);
+  color:var(--text);padding:9px 14px;font-family:'Rajdhani',sans-serif;font-size:0.95rem;outline:none;
+  width:280px;max-width:100%;transition:border-color 0.2s;
+}
+.search-input:focus{border-color:var(--cyan);}
+.search-input::placeholder{color:var(--muted);}
+
+/* ── TOAST ───────────────────────────────────────────────── */
+#toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:var(--card);border:1px solid var(--green);
+  color:var(--green);padding:12px 20px;font-size:0.9rem;
+  transform:translateY(60px);opacity:0;transition:all 0.3s;
+  max-width:320px;
+}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.error{border-color:var(--pink);color:var(--pink);}
+
+/* ── STARS ───────────────────────────────────────────────── */
+.stars{color:var(--yellow);letter-spacing:2px;}
+
+/* ── RESPONSIVE ──────────────────────────────────────────── */
+@media(max-width:768px){
+  header{padding:12px 16px;}
+  nav{padding:0 12px;top:53px;}
+  .page{padding:20px 16px;}
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  .modal{padding:24px 18px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════
+     AUTH OVERLAY
+═════════════════════════════════════════════════════════ -->
+<div id="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-logo">⬡ GAMESYSTEM</div>
+    <p class="auth-sub">Gaming Management Platform</p>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Login</div>
+      <div class="auth-tab" onclick="switchTab('signup')">Sign Up</div>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="auth-form active" id="login-form">
+      <div class="field"><label>Username or Email</label>
+        <input type="text" id="l-user" placeholder="Enter username or email" autocomplete="username"/>
+      </div>
+      <div class="field"><label>Password</label>
+        <input type="password" id="l-pass" placeholder="Enter password" autocomplete="current-password"/>
+      </div>
+      <button class="auth-btn" onclick="doLogin()">▶ LOGIN</button>
+      <div class="auth-err" id="login-err"></div>
+    </div>
+
+    <!-- SIGNUP -->
+    <div class="auth-form" id="signup-form">
+      <div class="field"><label>Username</label>
+        <input type="text" id="s-user" placeholder="Choose a username" autocomplete="username"/>
+      </div>
+      <div class="field"><label>Email</label>
+        <input type="email" id="s-email" placeholder="your@email.com" autocomplete="email"/>
+      </div>
+      <div class="field"><label>Full Name</label>
+        <input type="text" id="s-name" placeholder="Your full name"/>
+      </div>
+      <div class="field"><label>Password</label>
+        <input type="password" id="s-pass" placeholder="Create password" autocomplete="new-password"/>
+      </div>
+      <button class="auth-btn" onclick="doSignup()">⬡ CREATE ACCOUNT</button>
+      <div class="auth-err" id="signup-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     MAIN APP
+═════════════════════════════════════════════════════════ -->
+<div id="app">
+  <header>
+    <div class="logo">⬡ GAMESYSTEM</div>
+    <div class="header-right">
+      <div class="user-badge">👤 <span id="header-user">Admin</span></div>
+      <button class="logout-btn" onclick="doLogout()">Logout</button>
+    </div>
+  </header>
+
+  <nav id="main-nav">
+    <button class="active" onclick="show('dashboard',this)">Dashboard</button>
+    <button onclick="show('games',this)">Games</button>
+    <button onclick="show('game-types',this)">Game Types</button>
+    <button onclick="show('players',this)">Players</button>
+    <button onclick="show('platforms',this)">Platforms</button>
+    <button onclick="show('orders',this)">Orders</button>
+    <button onclick="show('achievements',this)">Achievements</button>
+    <button onclick="show('player-ach',this)">Player Ach.</button>
+    <button onclick="show('reviews',this)">Reviews</button>
+    <button onclick="show('tournaments',this)">Tournaments</button>
+    <button onclick="show('wishlists',this)">Wishlists</button>
+  </nav>
+
+  <!-- ── DASHBOARD ──────────────────────────────────────── -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div class="page-title">Dashboard</div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card c1"><div class="stat-num" id="ds-games">—</div><div class="stat-label">Games</div></div>
+      <div class="stat-card c2"><div class="stat-num" id="ds-players">—</div><div class="stat-label">Players</div></div>
+      <div class="stat-card c3"><div class="stat-num" id="ds-orders">—</div><div class="stat-label">Orders</div></div>
+      <div class="stat-card c4"><div class="stat-num" id="ds-revenue">—</div><div class="stat-label">Revenue ($)</div></div>
+      <div class="stat-card c5"><div class="stat-num" id="ds-platforms">—</div><div class="stat-label">Platforms</div></div>
+      <div class="stat-card c6"><div class="stat-num" id="ds-types">—</div><div class="stat-label">Game Types</div></div>
+      <div class="stat-card c7"><div class="stat-num" id="ds-achiev">—</div><div class="stat-label">Achievements</div></div>
+      <div class="stat-card c8"><div class="stat-num" id="ds-tourn">—</div><div class="stat-label">Tournaments</div></div>
+    </div>
+  </div>
+
+  <!-- ── GAMES ──────────────────────────────────────────── -->
+  <div class="page" id="page-games">
+    <div class="page-header">
+      <div class="page-title">Games <span id="games-count"></span></div>
+      <button class="btn-add" onclick="openModal('modal-game')">+ ADD GAME</button>
+    </div>
+    <div class="search-bar">
+      <input class="search-input" placeholder="🔍 Search games..." oninput="filterGames(this.value)"/>
+    </div>
+    <div class="cards-grid" id="games-grid"></div>
+  </div>
+
+  <!-- ── GAME TYPES ─────────────────────────────────────── -->
+  <div class="page" id="page-game-types">
+    <div class="page-header">
+      <div class="page-title">Game Types</div>
+      <button class="btn-add" onclick="openModal('modal-type')">+ ADD TYPE</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Type Name</th><th>Description</th><th>Actions</th>
+      </tr></thead><tbody id="types-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── PLAYERS ────────────────────────────────────────── -->
+  <div class="page" id="page-players">
+    <div class="page-header">
+      <div class="page-title">Players <span id="players-count"></span></div>
+      <button class="btn-add" onclick="openModal('modal-player')">+ ADD PLAYER</button>
+    </div>
+    <div class="search-bar">
+      <input class="search-input" placeholder="🔍 Search players..." oninput="filterPlayers(this.value)"/>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Username</th><th>Full Name</th><th>Country</th>
+        <th>Email</th><th>Status</th><th>Joined</th><th>Actions</th>
+      </tr></thead><tbody id="players-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── PLATFORMS ──────────────────────────────────────── -->
+  <div class="page" id="page-platforms">
+    <div class="page-header">
+      <div class="page-title">Platforms</div>
+      <button class="btn-add" onclick="openModal('modal-platform')">+ ADD PLATFORM</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Platform</th><th>Manufacturer</th><th>Release Year</th><th>Actions</th>
+      </tr></thead><tbody id="platforms-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── ORDERS ─────────────────────────────────────────── -->
+  <div class="page" id="page-orders">
+    <div class="page-header">
+      <div class="page-title">Orders <span id="orders-count"></span></div>
+      <button class="btn-add" onclick="prepOrderModal()">+ ADD ORDER</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Player</th><th>Game</th><th>Platform</th>
+        <th>Amount</th><th>Payment</th><th>Status</th><th>Date</th><th>Actions</th>
+      </tr></thead><tbody id="orders-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── ACHIEVEMENTS ───────────────────────────────────── -->
+  <div class="page" id="page-achievements">
+    <div class="page-header">
+      <div class="page-title">Achievements</div>
+      <button class="btn-add" onclick="prepAchModal()">+ ADD ACHIEVEMENT</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Achievement</th><th>Game</th><th>Points</th><th>Description</th><th>Actions</th>
+      </tr></thead><tbody id="achievements-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── PLAYER ACHIEVEMENTS ────────────────────────────── -->
+  <div class="page" id="page-player-ach">
+    <div class="page-header">
+      <div class="page-title">Player Achievements</div>
+      <button class="btn-add" onclick="prepPlayerAchModal()">+ AWARD</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Player</th><th>Achievement</th><th>Points</th><th>Earned At</th><th>Actions</th>
+      </tr></thead><tbody id="player-ach-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── REVIEWS ────────────────────────────────────────── -->
+  <div class="page" id="page-reviews">
+    <div class="page-header">
+      <div class="page-title">Reviews</div>
+      <button class="btn-add" onclick="prepReviewModal()">+ ADD REVIEW</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Player</th><th>Game</th><th>Rating</th><th>Review</th><th>Date</th><th>Actions</th>
+      </tr></thead><tbody id="reviews-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── TOURNAMENTS ────────────────────────────────────── -->
+  <div class="page" id="page-tournaments">
+    <div class="page-header">
+      <div class="page-title">Tournaments</div>
+      <button class="btn-add" onclick="prepTournModal()">+ ADD TOURNAMENT</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Tournament</th><th>Game</th><th>Dates</th>
+        <th>Prize Pool</th><th>Max Players</th><th>Status</th><th>Actions</th>
+      </tr></thead><tbody id="tournaments-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ── WISHLISTS ──────────────────────────────────────── -->
+  <div class="page" id="page-wishlists">
+    <div class="page-header">
+      <div class="page-title">Wishlists</div>
+      <button class="btn-add" onclick="prepWishModal()">+ ADD WISHLIST</button>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl"><thead><tr>
+        <th>ID</th><th>Player</th><th>Game</th><th>Price</th><th>Added At</th><th>Actions</th>
+      </tr></thead><tbody id="wishlists-body"></tbody></table>
+    </div>
+  </div>
+</div><!-- /#app -->
+
+<!-- ════════════════════════════════════════════════════════
+     MODALS
+═════════════════════════════════════════════════════════ -->
+
+<!-- ADD GAME -->
+<div class="modal-bg" id="modal-game">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-game')">✕</button>
+    <div class="modal-title">Add Game</div>
+    <div class="form-row"><label>Title</label><input id="g-title" placeholder="Game title"/></div>
+    <div class="form-row"><label>Type</label><select id="g-type"></select></div>
+    <div class="form-row"><label>Developer</label><input id="g-dev" placeholder="Developer name"/></div>
+    <div class="form-row"><label>Release Date</label><input type="date" id="g-date"/></div>
+    <div class="form-row"><label>Price ($)</label><input type="number" id="g-price" step="0.01" placeholder="59.99"/></div>
+    <div class="form-row"><label>Description</label><textarea id="g-desc" placeholder="Describe the game..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitGame()">ADD GAME</button>
+      <button class="btn-secondary" onclick="closeModal('modal-game')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD GAME TYPE -->
+<div class="modal-bg" id="modal-type">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-type')">✕</button>
+    <div class="modal-title">Add Game Type</div>
+    <div class="form-row"><label>Type Name</label><input id="t-name" placeholder="e.g. Horror"/></div>
+    <div class="form-row"><label>Description</label><textarea id="t-desc" placeholder="Describe this genre..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitType()">ADD TYPE</button>
+      <button class="btn-secondary" onclick="closeModal('modal-type')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD PLAYER -->
+<div class="modal-bg" id="modal-player">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-player')">✕</button>
+    <div class="modal-title">Add Player</div>
+    <div class="form-row"><label>Username</label><input id="p-user" placeholder="Enter username"/></div>
+    <div class="form-row"><label>Full Name</label><input id="p-name" placeholder="Full name"/></div>
+    <div class="form-row"><label>Country</label><input id="p-country" placeholder="Country"/></div>
+    <div class="form-row"><label>Email</label><input type="email" id="p-email" placeholder="player@email.com"/></div>
+    <div class="form-row"><label>Status</label>
+      <select id="p-premium"><option value="0">Free</option><option value="1">Premium</option></select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitPlayer()">ADD PLAYER</button>
+      <button class="btn-secondary" onclick="closeModal('modal-player')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD PLATFORM -->
+<div class="modal-bg" id="modal-platform">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-platform')">✕</button>
+    <div class="modal-title">Add Platform</div>
+    <div class="form-row"><label>Platform Name</label><input id="pl-name" placeholder="e.g. PlayStation 5"/></div>
+    <div class="form-row"><label>Manufacturer</label><input id="pl-mfr" placeholder="e.g. Sony"/></div>
+    <div class="form-row"><label>Release Year</label><input type="number" id="pl-year" placeholder="2020"/></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitPlatform()">ADD PLATFORM</button>
+      <button class="btn-secondary" onclick="closeModal('modal-platform')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD ORDER -->
+<div class="modal-bg" id="modal-order">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-order')">✕</button>
+    <div class="modal-title">Add Order</div>
+    <div class="form-row"><label>Player</label><select id="o-player"></select></div>
+    <div class="form-row"><label>Game</label><select id="o-game"></select></div>
+    <div class="form-row"><label>Platform</label><select id="o-platform"></select></div>
+    <div class="form-row"><label>Amount ($)</label><input type="number" id="o-amount" step="0.01" placeholder="59.99"/></div>
+    <div class="form-row"><label>Payment Method</label>
+      <select id="o-pay"><option>UPI</option><option>Card</option><option>PayPal</option><option>Crypto</option></select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitOrder()">ADD ORDER</button>
+      <button class="btn-secondary" onclick="closeModal('modal-order')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD ACHIEVEMENT -->
+<div class="modal-bg" id="modal-ach">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-ach')">✕</button>
+    <div class="modal-title">Add Achievement</div>
+    <div class="form-row"><label>Achievement Name</label><input id="a-name" placeholder="e.g. Dragon Slayer"/></div>
+    <div class="form-row"><label>Game</label><select id="a-game"></select></div>
+    <div class="form-row"><label>Points</label><input type="number" id="a-pts" placeholder="100"/></div>
+    <div class="form-row"><label>Description</label><textarea id="a-desc" placeholder="How to earn this achievement..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitAch()">ADD ACHIEVEMENT</button>
+      <button class="btn-secondary" onclick="closeModal('modal-ach')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- AWARD PLAYER ACHIEVEMENT -->
+<div class="modal-bg" id="modal-player-ach">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-player-ach')">✕</button>
+    <div class="modal-title">Award Achievement to Player</div>
+    <div class="form-row"><label>Player</label><select id="pa-player"></select></div>
+    <div class="form-row"><label>Achievement</label><select id="pa-ach"></select></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitPlayerAch()">AWARD</button>
+      <button class="btn-secondary" onclick="closeModal('modal-player-ach')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD REVIEW -->
+<div class="modal-bg" id="modal-review">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-review')">✕</button>
+    <div class="modal-title">Add Review</div>
+    <div class="form-row"><label>Player</label><select id="r-player"></select></div>
+    <div class="form-row"><label>Game</label><select id="r-game"></select></div>
+    <div class="form-row"><label>Rating (1-5)</label>
+      <select id="r-rating">
+        <option value="5">⭐⭐⭐⭐⭐ Excellent</option>
+        <option value="4">⭐⭐⭐⭐ Good</option>
+        <option value="3">⭐⭐⭐ Average</option>
+        <option value="2">⭐⭐ Poor</option>
+        <option value="1">⭐ Terrible</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Review</label><textarea id="r-text" placeholder="Write your review..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitReview()">SUBMIT REVIEW</button>
+      <button class="btn-secondary" onclick="closeModal('modal-review')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TOURNAMENT -->
+<div class="modal-bg" id="modal-tourn">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-tourn')">✕</button>
+    <div class="modal-title">Add Tournament</div>
+    <div class="form-row"><label>Tournament Name</label><input id="tn-name" placeholder="e.g. World Cup 2025"/></div>
+    <div class="form-row"><label>Game</label><select id="tn-game"></select></div>
+    <div class="form-row"><label>Start Date</label><input type="date" id="tn-start"/></div>
+    <div class="form-row"><label>End Date</label><input type="date" id="tn-end"/></div>
+    <div class="form-row"><label>Prize Pool ($)</label><input type="number" id="tn-prize" step="0.01" placeholder="10000"/></div>
+    <div class="form-row"><label>Max Players</label><input type="number" id="tn-max" placeholder="64"/></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitTournament()">CREATE TOURNAMENT</button>
+      <button class="btn-secondary" onclick="closeModal('modal-tourn')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD WISHLIST -->
+<div class="modal-bg" id="modal-wish">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-wish')">✕</button>
+    <div class="modal-title">Add to Wishlist</div>
+    <div class="form-row"><label>Player</label><select id="w-player"></select></div>
+    <div class="form-row"><label>Game</label><select id="w-game"></select></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="submitWish()">ADD TO WISHLIST</button>
+      <button class="btn-secondary" onclick="closeModal('modal-wish')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   STATE
+═════════════════════════════════════════════════════════ */
+let allGames=[], allPlayers=[], allPlatforms=[], allTypes=[];
+
+/* ════════════════════════════════════════════════════════
+   AUTH
+═════════════════════════════════════════════════════════ */
+async function init(){
+  const r = await fetch('/auth/me');
+  const d = await r.json();
+  if(d.loggedIn){
+    document.getElementById('header-user').textContent = d.username;
+    showApp();
+  }
+}
+
+function showApp(){
+  document.getElementById('auth-overlay').classList.add('hidden');
+  document.getElementById('app').classList.add('visible');
+  loadDashboard();
+}
+
+function switchTab(t){
+  document.querySelectorAll('.auth-tab').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.auth-form').forEach(e=>e.classList.remove('active'));
+  document.querySelector(`.auth-tab:nth-child(${t==='login'?1:2})`).classList.add('active');
+  document.getElementById(t+'-form').classList.add('active');
+}
+
+async function doLogin(){
+  const username = document.getElementById('l-user').value.trim();
+  const password = document.getElementById('l-pass').value;
+  const err = document.getElementById('login-err');
+  err.style.display='none';
+  if(!username||!password){err.textContent='Please fill all fields.';err.style.display='block';return;}
+  const r = await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+  const d = await r.json();
+  if(d.error){err.textContent=d.error;err.style.display='block';return;}
+  document.getElementById('header-user').textContent = d.username;
+  showApp();
+}
+
+async function doSignup(){
+  const username  = document.getElementById('s-user').value.trim();
+  const email     = document.getElementById('s-email').value.trim();
+  const full_name = document.getElementById('s-name').value.trim();
+  const password  = document.getElementById('s-pass').value;
+  const err = document.getElementById('signup-err');
+  err.style.display='none';
+  if(!username||!email||!password){err.textContent='Please fill all required fields.';err.style.display='block';return;}
+  const r = await fetch('/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,email,full_name,password})});
+  const d = await r.json();
+  if(d.error){err.textContent=d.error;err.style.display='block';return;}
+  document.getElementById('header-user').textContent = d.username;
+  showApp();
+}
+
+async function doLogout(){
+  await fetch('/auth/logout',{method:'POST'});
+  document.getElementById('auth-overlay').classList.remove('hidden');
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('l-user').value='';
+  document.getElementById('l-pass').value='';
+}
+
+/* ════════════════════════════════════════════════════════
+   NAVIGATION
+═════════════════════════════════════════════════════════ */
+const PAGE_MAP = {
+  'dashboard':'dashboard','games':'games','game-types':'game-types',
+  'players':'players','platforms':'platforms','orders':'orders',
+  'achievements':'achievements','player-ach':'player-ach',
+  'reviews':'reviews','tournaments':'tournaments','wishlists':'wishlists'
+};
+const LOADERS = {
+  'dashboard':loadDashboard,'games':loadGames,'game-types':loadTypes,
+  'players':loadPlayers,'platforms':loadPlatforms,'orders':loadOrders,
+  'achievements':loadAchievements,'player-ach':loadPlayerAch,
+  'reviews':loadReviews,'tournaments':loadTournaments,'wishlists':loadWishlists
+};
+
+function show(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(LOADERS[id]) LOADERS[id]();
+}
+
+/* ════════════════════════════════════════════════════════
+   TOAST
+═════════════════════════════════════════════════════════ */
+function toast(msg, isErr=false){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr?' error':'');
+  setTimeout(()=>t.className='', 3000);
+}
+
+/* ════════════════════════════════════════════════════════
+   MODAL HELPERS
+═════════════════════════════════════════════════════════ */
+function openModal(id){
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id){
+  document.getElementById(id).classList.remove('open');
+}
+// Close on background click
+document.addEventListener('click', e=>{
+  if(e.target.classList.contains('modal-bg')) e.target.classList.remove('open');
+});
+
+/* ════════════════════════════════════════════════════════
+   API HELPER
+═════════════════════════════════════════════════════════ */
+async function api(url, method='GET', body=null){
+  const opts = { method, headers:{'Content-Type':'application/json'} };
+  if(body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  if(!r.ok){ const e=await r.json(); throw new Error(e.error||'Request failed'); }
+  return r.json();
+}
+
+/* ════════════════════════════════════════════════════════
+   DASHBOARD
+═════════════════════════════════════════════════════════ */
+async function loadDashboard(){
+  try {
+    const d = await api('/stats');
+    document.getElementById('ds-games').textContent   = d.games;
+    document.getElementById('ds-players').textContent = d.players;
+    document.getElementById('ds-orders').textContent  = d.orders;
+    document.getElementById('ds-revenue').textContent = parseFloat(d.revenue).toFixed(2);
+    document.getElementById('ds-platforms').textContent = d.platforms;
+    document.getElementById('ds-types').textContent   = d.types;
+    document.getElementById('ds-achiev').textContent  = d.achievements;
+    document.getElementById('ds-tourn').textContent   = d.tournaments;
+  } catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   GAMES
+═════════════════════════════════════════════════════════ */
+function badgeCls(t){
+  const m={Action:'badge-action',RPG:'badge-rpg',Sports:'badge-sports',Puzzle:'badge-puzzle',Strategy:'badge-strategy'};
+  return m[t]||'badge-action';
+}
+
+async function loadGames(){
+  try {
+    allGames = await api('/games');
+    document.getElementById('games-count').textContent = `(${allGames.length})`;
+    renderGameCards(allGames);
+    // Also populate type dropdown
+    allTypes = await api('/game-types');
+    const sel = document.getElementById('g-type');
+    sel.innerHTML = allTypes.map(t=>`<option value="${t.type_id}">${t.type_name}</option>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+function renderGameCards(games){
+  const grid = document.getElementById('games-grid');
+  if(!games.length){ grid.innerHTML='<p style="color:var(--muted);padding:20px">No games found.</p>'; return; }
+  grid.innerHTML = games.map(g=>`
+    <div class="game-card">
+      <div class="game-card-title">${esc(g.title)}</div>
+      <span class="badge ${badgeCls(g.type_name)}">${g.type_name||'Game'}</span>
+      <div class="game-card-info">
+        <div><b style="color:var(--text)">Dev:</b> ${esc(g.dev_name||'—')}</div>
+        <div><b style="color:var(--text)">Released:</b> ${fmtDate(g.release_date)}</div>
+        <div style="margin-top:6px;color:#94a3b8">${esc(g.description||'')}</div>
+      </div>
+      <div class="game-card-price">$${parseFloat(g.price||0).toFixed(2)}</div>
+      <div class="game-card-actions">
+        <button class="btn-del" onclick="delGame(${g.game_id})">✕ Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterGames(q){
+  renderGameCards(allGames.filter(g=>g.title.toLowerCase().includes(q.toLowerCase())||
+    (g.dev_name||'').toLowerCase().includes(q.toLowerCase())));
+}
+
+async function submitGame(){
+  try {
+    const d = {
+      title:document.getElementById('g-title').value.trim(),
+      type_id:document.getElementById('g-type').value,
+      dev_name:document.getElementById('g-dev').value.trim(),
+      release_date:document.getElementById('g-date').value,
+      price:document.getElementById('g-price').value,
+      description:document.getElementById('g-desc').value.trim()
+    };
+    if(!d.title) return toast('Title is required', true);
+    await api('/add-game','POST',d);
+    closeModal('modal-game');
+    clearForm(['g-title','g-dev','g-date','g-price','g-desc']);
+    await loadGames();
+    loadDashboard();
+    toast('✅ Game added!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delGame(id){
+  if(!confirm('Delete this game?')) return;
+  try {
+    await api(`/games/${id}`,'DELETE');
+    await loadGames(); loadDashboard();
+    toast('Game deleted');
+  } catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   GAME TYPES
+═════════════════════════════════════════════════════════ */
+async function loadTypes(){
+  try {
+    allTypes = await api('/game-types');
+    document.getElementById('types-body').innerHTML = allTypes.map(t=>`
+      <tr>
+        <td class="cyan">${t.type_id}</td>
+        <td><span class="badge ${badgeCls(t.type_name)}">${esc(t.type_name)}</span></td>
+        <td style="color:var(--muted)">${esc(t.description||'—')}</td>
+        <td><button class="btn-del" onclick="delType(${t.type_id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function submitType(){
+  try {
+    const d = { type_name:document.getElementById('t-name').value.trim(), description:document.getElementById('t-desc').value.trim() };
+    if(!d.type_name) return toast('Name required',true);
+    await api('/add-game-type','POST',d);
+    closeModal('modal-type');
+    clearForm(['t-name','t-desc']);
+    loadTypes(); loadDashboard();
+    toast('✅ Type added!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delType(id){
+  if(!confirm('Delete this type?')) return;
+  try { await api(`/game-types/${id}`,'DELETE'); loadTypes(); toast('Type deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   PLAYERS
+═════════════════════════════════════════════════════════ */
+async function loadPlayers(){
+  try {
+    allPlayers = await api('/players');
+    document.getElementById('players-count').textContent = `(${allPlayers.length})`;
+    renderPlayersTable(allPlayers);
+  } catch(e){ toast(e.message, true); }
+}
+
+function renderPlayersTable(players){
+  document.getElementById('players-body').innerHTML = players.map(p=>`
+    <tr>
+      <td class="cyan">${p.player_id}</td>
+      <td class="cyan">${esc(p.username)}</td>
+      <td>${esc(p.full_name||'—')}</td>
+      <td>${esc(p.country||'—')}</td>
+      <td style="color:var(--muted)">${esc(p.email||'—')}</td>
+      <td><span class="badge ${p.is_premium?'badge-premium':'badge-free'}">${p.is_premium?'Premium':'Free'}</span></td>
+      <td style="color:var(--muted)">${fmtDate(p.joined_at)}</td>
+      <td><button class="btn-del" onclick="delPlayer(${p.player_id})">✕ Del</button></td>
+    </tr>`).join('');
+}
+
+function filterPlayers(q){
+  renderPlayersTable(allPlayers.filter(p=>p.username.toLowerCase().includes(q.toLowerCase())||
+    (p.full_name||'').toLowerCase().includes(q.toLowerCase())));
+}
+
+async function submitPlayer(){
+  try {
+    const d = {
+      username:document.getElementById('p-user').value.trim(),
+      full_name:document.getElementById('p-name').value.trim(),
+      country:document.getElementById('p-country').value.trim(),
+      email:document.getElementById('p-email').value.trim(),
+      is_premium:document.getElementById('p-premium').value
+    };
+    if(!d.username) return toast('Username required',true);
+    await api('/add-player','POST',d);
+    closeModal('modal-player');
+    clearForm(['p-user','p-name','p-country','p-email']);
+    await loadPlayers(); loadDashboard();
+    toast('✅ Player added!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delPlayer(id){
+  if(!confirm('Delete this player?')) return;
+  try { await api(`/players/${id}`,'DELETE'); loadPlayers(); loadDashboard(); toast('Player deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   PLATFORMS
+═════════════════════════════════════════════════════════ */
+async function loadPlatforms(){
+  try {
+    allPlatforms = await api('/platforms');
+    document.getElementById('platforms-body').innerHTML = allPlatforms.map(p=>`
+      <tr>
+        <td class="cyan">${p.platform_id}</td>
+        <td style="color:#fff">${esc(p.platform_name)}</td>
+        <td>${esc(p.manufacturer||'—')}</td>
+        <td class="yellow">${p.release_year||'—'}</td>
+        <td><button class="btn-del" onclick="delPlatform(${p.platform_id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function submitPlatform(){
+  try {
+    const d = { platform_name:document.getElementById('pl-name').value.trim(), manufacturer:document.getElementById('pl-mfr').value.trim(), release_year:document.getElementById('pl-year').value };
+    if(!d.platform_name) return toast('Name required',true);
+    await api('/add-platform','POST',d);
+    closeModal('modal-platform');
+    clearForm(['pl-name','pl-mfr','pl-year']);
+    await loadPlatforms(); loadDashboard();
+    toast('✅ Platform added!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delPlatform(id){
+  if(!confirm('Delete this platform?')) return;
+  try { await api(`/platforms/${id}`,'DELETE'); loadPlatforms(); loadDashboard(); toast('Platform deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   ORDERS
+═════════════════════════════════════════════════════════ */
+async function loadOrders(){
+  try {
+    const orders = await api('/orders');
+    document.getElementById('orders-count').textContent = `(${orders.length})`;
+    document.getElementById('orders-body').innerHTML = orders.map(o=>`
+      <tr>
+        <td class="cyan">#${o.order_id}</td>
+        <td class="cyan">${esc(o.username||'—')}</td>
+        <td>${esc(o.title||'—')}</td>
+        <td style="color:var(--muted)">${esc(o.platform_name||'—')}</td>
+        <td class="green">$${parseFloat(o.amount_paid||0).toFixed(2)}</td>
+        <td>${esc(o.payment_method||'—')}</td>
+        <td><span class="badge ${o.status==='Completed'?'badge-completed':'badge-pending'}">${esc(o.status||'—')}</span></td>
+        <td style="color:var(--muted)">${fmtDate(o.ordered_at)}</td>
+        <td>
+          <button class="btn-edit" onclick="editOrderStatus(${o.order_id},'${o.status}','${o.payment_method}')">Edit</button>
+          <button class="btn-del" onclick="delOrder(${o.order_id})">✕</button>
+        </td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function prepOrderModal(){
+  if(!allPlayers.length) await loadPlayers();
+  if(!allGames.length) await loadGames();
+  if(!allPlatforms.length) await loadPlatforms();
+  document.getElementById('o-player').innerHTML = allPlayers.map(p=>`<option value="${p.player_id}">${esc(p.username)}</option>`).join('');
+  document.getElementById('o-game').innerHTML   = allGames.map(g=>`<option value="${g.game_id}">${esc(g.title)}</option>`).join('');
+  document.getElementById('o-platform').innerHTML = `<option value="">-- No Platform --</option>`+allPlatforms.map(p=>`<option value="${p.platform_id}">${esc(p.platform_name)}</option>`).join('');
+  openModal('modal-order');
+}
+
+async function submitOrder(){
+  try {
+    const d = {
+      player_id:document.getElementById('o-player').value,
+      game_id:document.getElementById('o-game').value,
+      platform_id:document.getElementById('o-platform').value||null,
+      amount_paid:document.getElementById('o-amount').value,
+      payment_method:document.getElementById('o-pay').value
+    };
+    if(!d.amount_paid) return toast('Amount required',true);
+    await api('/add-order','POST',d);
+    closeModal('modal-order');
+    clearForm(['o-amount']);
+    await loadOrders(); loadDashboard();
+    toast('✅ Order added!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function editOrderStatus(id, currentStatus, currentPay){
+  const status = prompt('Update status (Completed/Pending/Refunded):', currentStatus);
+  if(!status) return;
+  try {
+    await api(`/orders/${id}`,'PUT',{status, payment_method:currentPay});
+    loadOrders(); toast('Order updated');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delOrder(id){
+  if(!confirm('Delete this order?')) return;
+  try { await api(`/orders/${id}`,'DELETE'); loadOrders(); loadDashboard(); toast('Order deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   ACHIEVEMENTS
+═════════════════════════════════════════════════════════ */
+async function loadAchievements(){
+  try {
+    const rows = await api('/achievements');
+    document.getElementById('achievements-body').innerHTML = rows.map(a=>`
+      <tr>
+        <td class="cyan">${a.achievement_id}</td>
+        <td style="color:#fff">${esc(a.achievement_name)}</td>
+        <td class="purple">${esc(a.game_title||'—')}</td>
+        <td class="yellow">⭐ ${a.points}</td>
+        <td style="color:var(--muted)">${esc(a.description||'—')}</td>
+        <td><button class="btn-del" onclick="delAch(${a.achievement_id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function prepAchModal(){
+  if(!allGames.length) await loadGames();
+  document.getElementById('a-game').innerHTML = `<option value="">-- No Game --</option>`+allGames.map(g=>`<option value="${g.game_id}">${esc(g.title)}</option>`).join('');
+  openModal('modal-ach');
+}
+
+async function submitAch(){
+  try {
+    const d = {
+      achievement_name:document.getElementById('a-name').value.trim(),
+      game_id:document.getElementById('a-game').value||null,
+      points:document.getElementById('a-pts').value||0,
+      description:document.getElementById('a-desc').value.trim()
+    };
+    if(!d.achievement_name) return toast('Name required',true);
+    await api('/add-achievement','POST',d);
+    closeModal('modal-ach');
+    clearForm(['a-name','a-pts','a-desc']);
+    loadAchievements(); loadDashboard();
+    toast('✅ Achievement added!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delAch(id){
+  if(!confirm('Delete this achievement?')) return;
+  try { await api(`/achievements/${id}`,'DELETE'); loadAchievements(); loadDashboard(); toast('Achievement deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   PLAYER ACHIEVEMENTS
+═════════════════════════════════════════════════════════ */
+async function loadPlayerAch(){
+  try {
+    const rows = await api('/player-achievements');
+    document.getElementById('player-ach-body').innerHTML = rows.map(r=>`
+      <tr>
+        <td class="cyan">${r.id}</td>
+        <td class="cyan">${esc(r.username||'—')}</td>
+        <td style="color:#fff">${esc(r.achievement_name||'—')}</td>
+        <td class="yellow">⭐ ${r.points||0}</td>
+        <td style="color:var(--muted)">${fmtDate(r.earned_at)}</td>
+        <td><button class="btn-del" onclick="delPlayerAch(${r.id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function prepPlayerAchModal(){
+  if(!allPlayers.length) await loadPlayers();
+  const achs = await api('/achievements');
+  document.getElementById('pa-player').innerHTML = allPlayers.map(p=>`<option value="${p.player_id}">${esc(p.username)}</option>`).join('');
+  document.getElementById('pa-ach').innerHTML    = achs.map(a=>`<option value="${a.achievement_id}">${esc(a.achievement_name)} (${a.points}pts)</option>`).join('');
+  openModal('modal-player-ach');
+}
+
+async function submitPlayerAch(){
+  try {
+    const d = { player_id:document.getElementById('pa-player').value, achievement_id:document.getElementById('pa-ach').value };
+    await api('/add-player-achievement','POST',d);
+    closeModal('modal-player-ach');
+    loadPlayerAch();
+    toast('✅ Achievement awarded!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delPlayerAch(id){
+  if(!confirm('Remove this record?')) return;
+  try { await api(`/player-achievements/${id}`,'DELETE'); loadPlayerAch(); toast('Record deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   REVIEWS
+═════════════════════════════════════════════════════════ */
+async function loadReviews(){
+  try {
+    const rows = await api('/reviews');
+    document.getElementById('reviews-body').innerHTML = rows.map(r=>`
+      <tr>
+        <td class="cyan">${r.review_id}</td>
+        <td class="cyan">${esc(r.username||'—')}</td>
+        <td class="purple">${esc(r.game_title||'—')}</td>
+        <td class="stars">${'⭐'.repeat(r.rating||0)}</td>
+        <td style="color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.review_text||'—')}</td>
+        <td style="color:var(--muted)">${fmtDate(r.created_at)}</td>
+        <td><button class="btn-del" onclick="delReview(${r.review_id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function prepReviewModal(){
+  if(!allPlayers.length) await loadPlayers();
+  if(!allGames.length) await loadGames();
+  document.getElementById('r-player').innerHTML = allPlayers.map(p=>`<option value="${p.player_id}">${esc(p.username)}</option>`).join('');
+  document.getElementById('r-game').innerHTML   = allGames.map(g=>`<option value="${g.game_id}">${esc(g.title)}</option>`).join('');
+  openModal('modal-review');
+}
+
+async function submitReview(){
+  try {
+    const d = {
+      player_id:document.getElementById('r-player').value,
+      game_id:document.getElementById('r-game').value,
+      rating:document.getElementById('r-rating').value,
+      review_text:document.getElementById('r-text').value.trim()
+    };
+    await api('/add-review','POST',d);
+    closeModal('modal-review');
+    clearForm(['r-text']);
+    loadReviews();
+    toast('✅ Review submitted!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delReview(id){
+  if(!confirm('Delete this review?')) return;
+  try { await api(`/reviews/${id}`,'DELETE'); loadReviews(); toast('Review deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   TOURNAMENTS
+═════════════════════════════════════════════════════════ */
+async function loadTournaments(){
+  try {
+    const rows = await api('/tournaments');
+    document.getElementById('tournaments-body').innerHTML = rows.map(t=>`
+      <tr>
+        <td class="cyan">${t.tournament_id}</td>
+        <td style="color:#fff">${esc(t.tournament_name)}</td>
+        <td class="purple">${esc(t.game_title||'—')}</td>
+        <td style="color:var(--muted)">${fmtDate(t.start_date)} → ${fmtDate(t.end_date)}</td>
+        <td class="green">$${parseFloat(t.prize_pool||0).toFixed(2)}</td>
+        <td class="yellow">${t.max_players||0}</td>
+        <td><span class="badge ${t.status==='Live'?'badge-live':t.status==='Upcoming'?'badge-upcoming':'badge-completed'}">${esc(t.status||'—')}</span></td>
+        <td><button class="btn-del" onclick="delTournament(${t.tournament_id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function prepTournModal(){
+  if(!allGames.length) await loadGames();
+  document.getElementById('tn-game').innerHTML = `<option value="">-- No Game --</option>`+allGames.map(g=>`<option value="${g.game_id}">${esc(g.title)}</option>`).join('');
+  openModal('modal-tourn');
+}
+
+async function submitTournament(){
+  try {
+    const d = {
+      tournament_name:document.getElementById('tn-name').value.trim(),
+      game_id:document.getElementById('tn-game').value||null,
+      start_date:document.getElementById('tn-start').value||null,
+      end_date:document.getElementById('tn-end').value||null,
+      prize_pool:document.getElementById('tn-prize').value||0,
+      max_players:document.getElementById('tn-max').value||0
+    };
+    if(!d.tournament_name) return toast('Name required',true);
+    await api('/add-tournament','POST',d);
+    closeModal('modal-tourn');
+    clearForm(['tn-name','tn-start','tn-end','tn-prize','tn-max']);
+    loadTournaments(); loadDashboard();
+    toast('✅ Tournament created!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delTournament(id){
+  if(!confirm('Delete this tournament?')) return;
+  try { await api(`/tournaments/${id}`,'DELETE'); loadTournaments(); loadDashboard(); toast('Tournament deleted'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   WISHLISTS
+═════════════════════════════════════════════════════════ */
+async function loadWishlists(){
+  try {
+    const rows = await api('/wishlists');
+    document.getElementById('wishlists-body').innerHTML = rows.map(w=>`
+      <tr>
+        <td class="cyan">${w.wishlist_id}</td>
+        <td class="cyan">${esc(w.username||'—')}</td>
+        <td style="color:#fff">${esc(w.game_title||'—')}</td>
+        <td class="green">$${parseFloat(w.price||0).toFixed(2)}</td>
+        <td style="color:var(--muted)">${fmtDate(w.added_at)}</td>
+        <td><button class="btn-del" onclick="delWish(${w.wishlist_id})">✕ Del</button></td>
+      </tr>`).join('');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function prepWishModal(){
+  if(!allPlayers.length) await loadPlayers();
+  if(!allGames.length) await loadGames();
+  document.getElementById('w-player').innerHTML = allPlayers.map(p=>`<option value="${p.player_id}">${esc(p.username)}</option>`).join('');
+  document.getElementById('w-game').innerHTML   = allGames.map(g=>`<option value="${g.game_id}">${esc(g.title)}</option>`).join('');
+  openModal('modal-wish');
+}
+
+async function submitWish(){
+  try {
+    const d = { player_id:document.getElementById('w-player').value, game_id:document.getElementById('w-game').value };
+    await api('/add-wishlist','POST',d);
+    closeModal('modal-wish');
+    loadWishlists();
+    toast('✅ Added to wishlist!');
+  } catch(e){ toast(e.message, true); }
+}
+
+async function delWish(id){
+  if(!confirm('Remove from wishlist?')) return;
+  try { await api(`/wishlists/${id}`,'DELETE'); loadWishlists(); toast('Removed from wishlist'); }
+  catch(e){ toast(e.message, true); }
+}
+
+/* ════════════════════════════════════════════════════════
+   UTILITIES
+═════════════════════════════════════════════════════════ */
+function esc(s){
+  if(s==null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmtDate(d){
+  if(!d) return '—';
+  try{ return new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+  catch{ return String(d); }
+}
+function clearForm(ids){ ids.forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; }); }
+
+/* ════════════════════════════════════════════════════════
+   INIT
+═════════════════════════════════════════════════════════ */
+init();
+</script>
+</body>
+</html>
